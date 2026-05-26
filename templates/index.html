@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧬 Protein Expression Analysis Suite</title>
+    
+    <!-- Premium Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons and Charts -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <!-- Top-Level Loading Overlay -->
+    <div id="global-spinner" class="spinner-overlay hidden">
+        <div class="spinner-card">
+            <div class="double-bounce">
+                <div class="child child1"></div>
+                <div class="child child2"></div>
+            </div>
+            <p id="spinner-text">생물학 데이터 연산 및 심층 병합 중...</p>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast hidden">
+        <i class="fa-solid id-icon"></i>
+        <span id="toast-message"></span>
+    </div>
+
+    <div class="dashboard-wrapper">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-helix"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>Antigravity</h1>
+                    <span>Bio-Expression Lab</span>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-target="mode-single">
+                    <i class="fa-solid fa-microscope"></i>
+                    <span>1. 단일 정밀 분석</span>
+                </button>
+                <button class="nav-btn" data-target="mode-meta">
+                    <i class="fa-solid fa-chart-network"></i>
+                    <span>2. 다중 메타 분석</span>
+                </button>
+                <button class="nav-btn" data-target="mode-cleanup">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                    <span>3. 원료 마스터 정리</span>
+                </button>
+                <button class="nav-btn" data-target="mode-extract">
+                    <i class="fa-solid fa-key"></i>
+                    <span>4. 키워드 추출</span>
+                </button>
+                <button class="nav-btn" data-target="mode-match">
+                    <i class="fa-solid fa-link"></i>
+                    <span>5. 원료 2차 매칭</span>
+                </button>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="pulse-dot"></span>
+                    <span>Flask Gunicorn Active</span>
+                </div>
+                <small>© 2026 CM-BT-Lab</small>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="main-header">
+                <div class="header-left">
+                    <h2 id="current-mode-title">단일 데이터 정밀 분석 (Single-Experiment Analysis)</h2>
+                    <p id="current-mode-desc">생명정보학 단백질 발현량 데이터를 전처리하고 대조군과 실험군 간의 발현 증감 및 GO 기능을 정교하게 분석합니다.</p>
+                </div>
+                <div class="header-right">
+                    <div class="user-profile">
+                        <i class="fa-solid fa-dna"></i>
+                        <span>Researcher Space</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Mode 1: Single Data Precision Analysis -->
+            <section id="mode-single" class="content-section">
+                <div class="grid-layout">
+                    <!-- Config Box (Left Column) -->
+                    <div class="config-card flex-col gap-5">
+                        <h3 class="card-title"><i class="fa-solid fa-sliders"></i> 분석 환경 설정</h3>
+                        
+                        <!-- File Upload -->
+                        <div class="form-group">
+                            <label class="form-label">단백질 데이터 업로드 (XLSX / CSV)</label>
+                            <div class="upload-zone" id="single-upload-zone">
+                                <input type="file" id="single-file-input" accept=".xlsx,.xls,.csv" class="hidden">
+                                <i class="fa-solid fa-cloud-arrow-up text-3xl"></i>
+                                <p>파일을 여기로 드래그하거나 클릭하여 선택하세요</p>
+                                <span class="file-name-display hidden">선택된 파일 없음</span>
+                            </div>
+                        </div>
+
+                        <!-- Analysis Options (Populates after Upload) -->
+                        <div id="single-options" class="disabled-opacity flex-col gap-4">
+                            <!-- Sheet Select (If XLSX) -->
+                            <div class="form-group hidden" id="single-sheet-group">
+                                <label class="form-label" for="single-sheet-select">엑셀 시트 선택</label>
+                                <select id="single-sheet-select" class="form-select"></select>
+                            </div>
+
+                            <!-- Data Type -->
+                            <div class="form-group">
+                                <label class="form-label" for="single-datatype-select">데이터 유형 선택</label>
+                                <select id="single-datatype-select" class="form-select"></select>
+                            </div>
+
+                            <!-- Control Group -->
+                            <div class="form-group">
+                                <label class="form-label" for="single-control-select">대조군(Control Group) 지정</label>
+                                <select id="single-control-select" class="form-select"></select>
+                            </div>
+
+                            <!-- Experimental Groups -->
+                            <div class="form-group">
+                                <label class="form-label" for="single-exp-select">실험군(Experimental Group) 다중 선택</label>
+                                <select id="single-exp-select" class="form-select select-multiple" multiple size="4"></select>
+                                <small class="form-tip">* Ctrl 키를 누른 채 여러 실험군을 선택할 수 있습니다.</small>
+                            </div>
+
+                            <!-- Normalization Options -->
+                            <div class="form-group border-t pt-3">
+                                <label class="form-label flex-between">
+                                    <span>세포 수 정규화 설정</span>
+                                    <span class="badge badge-indigo">Cell Count Normalization</span>
+                                </label>
+                                <div id="norm-container" class="norm-list-box gap-2">
+                                    <p class="text-xs text-gray">대조군 및 실험군을 선택하면 설정 목록이 나타납니다.</p>
+                                </div>
+                            </div>
+
+                            <!-- Heatmap Mode -->
+                            <div class="form-group border-t pt-3">
+                                <label class="form-label">히트맵 마커 추출 기준</label>
+                                <div class="radio-group">
+                                    <label class="radio-label">
+                                        <input type="radio" name="heatmap_mode" value="절대값 Top N (상하위 극단치)" checked>
+                                        <span>절대값 Top N (극단치)</span>
+                                    </label>
+                                    <label class="radio-label">
+                                        <input type="radio" name="heatmap_mode" value="Up/Down 분리 선택">
+                                        <span>Up/Down 분리 지정</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="grid-col-2 gap-2" id="heatmap-nums-container">
+                                <div class="form-group" id="hm-abs-group">
+                                    <label class="form-label text-xs">절대값 상위 개수</label>
+                                    <select id="hm-abs-n" class="form-select text-xs">
+                                        <option value="10">10</option>
+                                        <option value="30">30</option>
+                                        <option value="50" selected>50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                </div>
+                                <div class="form-group hidden" id="hm-up-group">
+                                    <label class="form-label text-xs">📈 Up 개수</label>
+                                    <select id="hm-up-n" class="form-select text-xs">
+                                        <option value="10" selected>10</option>
+                                        <option value="30">30</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                </div>
+                                <div class="form-group hidden" id="hm-dn-group">
+                                    <label class="form-label text-xs">📉 Down 개수</label>
+                                    <select id="hm-dn-n" class="form-select text-xs">
+                                        <option value="10" selected>10</option>
+                                        <option value="30">30</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Search Keyword -->
+                            <div class="form-group border-t pt-3">
+                                <label class="form-label" for="single-search-kw">유전자/단백질 검색 패턴 (Expression Bar)</label>
+                                <div class="input-with-icon">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="single-search-kw" class="form-input" placeholder="ex) Collagen, Keratin...">
+                                </div>
+                            </div>
+
+                            <!-- Stopwords for GO Keyword Enrichment -->
+                            <div class="form-group border-t pt-3">
+                                <label class="form-label">GO 기능 제외 단어 지정 (쉼표 구분)</label>
+                                <input type="text" id="single-stopwords" class="form-input" placeholder="ex) human, cell, receptor">
+                            </div>
+
+                            <button id="btn-run-single" class="btn btn-primary w-full mt-2">
+                                <i class="fa-solid fa-play"></i> 분석 실행
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Result Panel (Right Column) -->
+                    <div class="flex-col gap-4">
+                        <!-- Preview Card -->
+                        <div class="glass-card" id="single-preview-card">
+                            <h3 class="card-title"><i class="fa-solid fa-eye"></i> 로드 데이터 미리보기</h3>
+                            <div class="preview-table-container mt-3" id="single-raw-preview">
+                                <div class="empty-state">
+                                    <i class="fa-solid fa-table"></i>
+                                    <p>데이터 파일을 업로드하면 미리보기 테이블이 렌더링됩니다.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Core Analysis Result (Tabs) -->
+                        <div class="glass-card hidden" id="single-result-card">
+                            <!-- Main Tabs -->
+                            <div class="tabs-header">
+                                <button class="tab-btn active" data-tab="tab-raw">🔬 기본 비교 분석 (Raw)</button>
+                                <button class="tab-btn" data-tab="tab-norm">🧬 세포 수 정규화 분석 (Normalized)</button>
+                            </div>
+
+                            <!-- Tab 1: Raw Result -->
+                            <div id="tab-raw" class="tab-content active flex-col gap-5 pt-4">
+                                <div class="info-alert hidden" id="raw-integrity-alert">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <span id="raw-integrity-text">데이터 내 결측치 확인 중...</span>
+                                </div>
+
+                                <!-- Heatmap & search bar -->
+                                <div class="chart-layout">
+                                    <div class="chart-wrapper">
+                                        <div id="raw-heatmap" class="plotly-chart"></div>
+                                    </div>
+                                    <div class="chart-wrapper flex-col gap-2">
+                                        <div id="raw-search-chart" class="plotly-chart empty-plotly">
+                                            <div class="empty-state">
+                                                <i class="fa-solid fa-chart-column"></i>
+                                                <p>검색 키워드를 입력하시면 해당 단백질의 발현 패턴 차트가 렌더링됩니다.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="divider"></div>
+
+                                <!-- Dynamic Tab for each Treatment-wise Comparison -->
+                                <h4>🔍 데이터 인사이트: Log2 Fold Change 및 유사 GO 분석</h4>
+                                <div class="treatment-tabs-wrapper">
+                                    <div class="subtabs-header" id="raw-treatment-subtabs"></div>
+                                    <div id="raw-treatment-contents" class="subtab-contents mt-3"></div>
+                                </div>
+                            </div>
+
+                            <!-- Tab 2: Normalized Result -->
+                            <div id="tab-norm" class="tab-content flex-col gap-5 pt-4">
+                                <div class="info-alert hidden" id="norm-integrity-alert">
+                                    <i class="fa-solid fa-circle-info"></i>
+                                    <span id="norm-integrity-text">데이터 내 결측치 확인 중...</span>
+                                </div>
+
+                                <div class="chart-layout">
+                                    <div class="chart-wrapper">
+                                        <div id="norm-heatmap" class="plotly-chart"></div>
+                                    </div>
+                                    <div class="chart-wrapper flex-col gap-2">
+                                        <div id="norm-search-chart" class="plotly-chart empty-plotly">
+                                            <div class="empty-state">
+                                                <i class="fa-solid fa-chart-column"></i>
+                                                <p>검색 키워드를 입력하시면 정규화 발현 패턴 차트가 렌더링됩니다.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="divider"></div>
+
+                                <h4>🔍 데이터 인사이트 (정규화 기준)</h4>
+                                <div class="treatment-tabs-wrapper">
+                                    <div class="subtabs-header" id="norm-treatment-subtabs"></div>
+                                    <div id="norm-treatment-contents" class="subtab-contents mt-3"></div>
+                                </div>
+                            </div>
+
+                            <!-- Export Section -->
+                            <div class="export-banner border-t mt-5 pt-4 flex-between">
+                                <div class="export-info">
+                                    <h4>전방위 통합 분석 결과 내보내기</h4>
+                                    <p>요약 정보, L2FC 3색 히트맵, Up/Down Top 100 마커, GO 기능 탭이 모두 시트로 통합된 엑셀 파일을 다운로드합니다.</p>
+                                </div>
+                                <a id="btn-download-single" class="btn btn-indigo" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-excel"></i> 엑셀 통합본 다운로드
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mode 2: Multi Data Meta Analysis -->
+            <section id="mode-meta" class="content-section hidden">
+                <div class="glass-card flex-col gap-5">
+                    <div class="alert-info">
+                        <i class="fa-solid fa-circle-info text-xl"></i>
+                        <div>
+                            <h4 class="font-semibold">다중 엑셀 메타 분석 (Cross-Experiment Meta-Analysis)</h4>
+                            <p class="text-sm">단일 정밀 분석 모드에서 내보내진 결과 엑셀(*.xlsx) 파일들을 여러 개 업로드하여 공통적으로 발생하는 발현 변화량과 대통합 기능 분류(GO-Term) 트렌드를 분석합니다.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-group mt-3">
+                        <label class="form-label font-medium">분석 결과 파일 다중 선택 (xlsx)</label>
+                        <div class="upload-zone py-8" id="meta-upload-zone">
+                            <input type="file" id="meta-file-input" accept=".xlsx" multiple class="hidden">
+                            <i class="fa-solid fa-folder-open text-4xl"></i>
+                            <p>단일 분석을 마친 엑셀 파일들을 다중 선택하여 드래그하거나 클릭하세요</p>
+                            <span class="file-name-display hidden" id="meta-files-display">선택된 파일 없음</span>
+                        </div>
+                    </div>
+
+                    <button id="btn-run-meta" class="btn btn-primary mt-2">
+                        <i class="fa-solid fa-layer-group"></i> 다차원 메타 분석 실행
+                    </button>
+
+                    <!-- Meta Analysis Results Container -->
+                    <div id="meta-results-container" class="hidden flex-col gap-5 border-t pt-5 mt-3">
+                        <!-- Insight 1: Macro and Extreme Views -->
+                        <div class="grid-col-2 gap-4">
+                            <div class="chart-wrapper">
+                                <div id="meta-macro-chart" class="plotly-chart"></div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <div id="meta-extreme-chart" class="plotly-chart"></div>
+                            </div>
+                        </div>
+
+                        <!-- Summary Cards -->
+                        <div class="info-alert" id="meta-summary-text"></div>
+
+                        <!-- Insight 3: Repeated Genes (Side by Side) -->
+                        <div class="grid-col-2 gap-4">
+                            <div class="glass-card p-3">
+                                <h4 class="font-semibold text-emerald text-sm mb-2"><i class="fa-solid fa-circle-up"></i> 공통적으로 상승(Up)된 핵심 마커 (2회 이상)</h4>
+                                <div class="table-scroll-container">
+                                    <table class="data-table text-xs" id="meta-common-up-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Gene (short description)</th>
+                                                <th>출현 빈도수</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="glass-card p-3">
+                                <h4 class="font-semibold text-rose text-sm mb-2"><i class="fa-solid fa-circle-down"></i> 공통적으로 하락(Down)된 핵심 마커 (2회 이상)</h4>
+                                <div class="table-scroll-container">
+                                    <table class="data-table text-xs" id="meta-common-dn-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Gene (short description)</th>
+                                                <th>출현 빈도수</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Insight 4: Unified GO terms -->
+                        <div class="grid-col-2 gap-4 mt-3">
+                            <div class="chart-wrapper">
+                                <div id="meta-go-up-chart" class="plotly-chart"></div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <div id="meta-go-dn-chart" class="plotly-chart"></div>
+                            </div>
+                        </div>
+
+                        <!-- Downloads -->
+                        <div class="export-banner flex-between mt-4">
+                            <div>
+                                <h4>다차원 인사이트 데이터 내보내기</h4>
+                                <p>통합 Summary 정보 및 다차원 PPT 차트 보고서 템플릿을 네이티브 오피스 포맷으로 즉시 다운로드할 수 있습니다.</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <a id="btn-download-meta-excel" class="btn btn-indigo" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-excel"></i> 엑셀 데이터 다운로드
+                                </a>
+                                <a id="btn-download-meta-pptx" class="btn btn-orange" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-powerpoint"></i> PPTX 보고서 다운로드
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mode 3: Cosmetic Material Master Cleanup -->
+            <section id="mode-cleanup" class="content-section hidden">
+                <div class="grid-layout">
+                    <!-- Config Left -->
+                    <div class="config-card flex-col gap-4">
+                        <h3 class="card-title"><i class="fa-solid fa-brush"></i> 원료 마스터 클린업 설정</h3>
+                        
+                        <div class="form-group">
+                            <label class="form-label">기사용 원료 파일 선택 방식</label>
+                            <div class="radio-group">
+                                <label class="radio-label">
+                                    <input type="radio" name="cleanup_source" value="default" checked>
+                                    <span>기본 서버 저장 파일 사용</span>
+                                </label>
+                                <label class="radio-label">
+                                    <input type="radio" name="cleanup_source" value="custom">
+                                    <span>직접 원료 파일 업로드</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Default file select -->
+                        <div class="form-group" id="cleanup-default-group">
+                            <label class="form-label" for="cleanup-default-select">사용할 기본 파일 선택</label>
+                            <select id="cleanup-default-select" class="form-select"></select>
+                        </div>
+
+                        <!-- Custom file upload -->
+                        <div class="form-group hidden" id="cleanup-upload-group">
+                            <label class="form-label">기사용 원료 목록 파일 업로드 (CSV/XLSX)</label>
+                            <div class="upload-zone" id="cleanup-upload-zone">
+                                <input type="file" id="cleanup-file-input" accept=".xlsx,.xls,.csv" class="hidden">
+                                <i class="fa-solid fa-file-csv text-3xl"></i>
+                                <p>원료 마스터 파일을 드래그 또는 선택하세요</p>
+                                <span class="file-name-display hidden">선택된 파일 없음</span>
+                            </div>
+                        </div>
+
+                        <button id="btn-run-cleanup" class="btn btn-primary w-full mt-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 마스터 정리 시작
+                        </button>
+                    </div>
+
+                    <!-- Result Right -->
+                    <div class="flex-col gap-4">
+                        <div class="glass-card hidden" id="cleanup-results-card">
+                            <div class="grid-col-2 gap-4">
+                                <div class="table-scroll-container glass-card p-3">
+                                    <h4 class="font-semibold mb-2">📊 원료 분류 분포</h4>
+                                    <table class="data-table text-xs" id="cleanup-summary-table">
+                                        <thead>
+                                            <tr>
+                                                <th>분류명</th>
+                                                <th>건수</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                                <div class="chart-wrapper">
+                                    <div id="cleanup-pie-chart" class="plotly-chart"></div>
+                                </div>
+                            </div>
+
+                            <div class="divider mt-4"></div>
+
+                            <div class="flex-between my-3">
+                                <h4 class="font-semibold"><i class="fa-solid fa-list-check"></i> 마스터 정리 결과 미리보기</h4>
+                                <a id="btn-download-cleanup" class="btn btn-indigo text-xs" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-excel"></i> 01_기사용원료_마스터정리.xlsx 다운로드
+                                </a>
+                            </div>
+
+                            <div class="preview-table-container" id="cleanup-preview-table"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mode 4: short-based Keyword Extraction -->
+            <section id="mode-extract" class="content-section hidden">
+                <div class="grid-layout">
+                    <!-- Config Left -->
+                    <div class="config-card flex-col gap-4">
+                        <h3 class="card-title"><i class="fa-solid fa-key"></i> 키워드 추출 설정</h3>
+                        
+                        <div class="form-group">
+                            <label class="form-label">정밀 분석 결과 XLSX 업로드</label>
+                            <div class="upload-zone py-8" id="extract-upload-zone">
+                                <input type="file" id="extract-file-input" accept=".xlsx" class="hidden">
+                                <i class="fa-solid fa-file-import text-3xl"></i>
+                                <p>단일 분석 모드에서 내보낸 결과 XLSX 파일을 드래그 또는 선택하세요</p>
+                                <span class="file-name-display hidden">선택된 파일 없음</span>
+                            </div>
+                            <small class="form-tip">* 시트 내에 'Description' 컬럼을 감지하여 base, simplified, 파생 화장품명을 자동 생성합니다.</small>
+                        </div>
+
+                        <button id="btn-run-extract" class="btn btn-primary w-full mt-2">
+                            <i class="fa-solid fa-scissors"></i> 키워드 추출 실행
+                        </button>
+                    </div>
+
+                    <!-- Result Right -->
+                    <div class="flex-col gap-4">
+                        <div class="glass-card hidden" id="extract-results-card">
+                            <div class="chart-wrapper">
+                                <div id="extract-cands-chart" class="plotly-chart"></div>
+                            </div>
+
+                            <div class="divider mt-4"></div>
+
+                            <div class="flex-between my-3">
+                                <h4 class="font-semibold"><i class="fa-solid fa-list-check"></i> 키워드 추출 결과 미리보기</h4>
+                                <a id="btn-download-extract" class="btn btn-indigo text-xs" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-excel"></i> 02_short기반_일반화키워드추출.xlsx 다운로드
+                                </a>
+                            </div>
+
+                            <div class="preview-table-container" id="extract-preview-table"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Mode 5: Cosmetic Material 2차 매칭 -->
+            <section id="mode-match" class="content-section hidden">
+                <div class="grid-layout">
+                    <!-- Config Left -->
+                    <div class="config-card flex-col gap-4">
+                        <h3 class="card-title"><i class="fa-solid fa-circle-nodes"></i> 계층 매칭 환경 설정</h3>
+                        
+                        <!-- Cosmetic master options -->
+                        <div class="form-group">
+                            <label class="form-label">기사용 원료 마스터 파일 선택 방식</label>
+                            <div class="radio-group">
+                                <label class="radio-label">
+                                    <input type="radio" name="match_master_source" value="default" checked>
+                                    <span>기본 서버 저장 파일 사용</span>
+                                </label>
+                                <label class="radio-label">
+                                    <input type="radio" name="match_master_source" value="custom">
+                                    <span>직접 원료 파일 업로드</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Default file select -->
+                        <div class="form-group" id="match-master-default-group">
+                            <label class="form-label" for="match-master-default-select">사용할 기본 파일 선택</label>
+                            <select id="match-master-default-select" class="form-select"></select>
+                        </div>
+
+                        <!-- Custom master file upload -->
+                        <div class="form-group hidden" id="match-master-upload-group">
+                            <label class="form-label">기사용 원료 목록 파일 업로드 (CSV/XLSX)</label>
+                            <div class="upload-zone py-4" id="match-master-upload-zone">
+                                <input type="file" id="match-master-file-input" accept=".xlsx,.xls,.csv" class="hidden">
+                                <i class="fa-solid fa-file-csv text-2xl"></i>
+                                <p>원료 파일을 드래그 또는 선택하세요</p>
+                                <span class="file-name-display hidden">선택된 파일 없음</span>
+                            </div>
+                        </div>
+
+                        <!-- Keyword file upload -->
+                        <div class="form-group border-t pt-3">
+                            <label class="form-label">키워드 추출 완료된 엑셀 파일 (Mode 4 결과물)</label>
+                            <div class="upload-zone py-6" id="match-kw-upload-zone">
+                                <input type="file" id="match-kw-file-input" accept=".xlsx" class="hidden">
+                                <i class="fa-solid fa-file-invoice text-3xl"></i>
+                                <p>키워드 결과 파일을 드래그 또는 선택하세요</p>
+                                <span class="file-name-display hidden">선택된 파일 없음</span>
+                            </div>
+                        </div>
+
+                        <!-- Active Sheet Select (Populates dynamically after keyword upload) -->
+                        <div class="form-group hidden" id="match-kw-sheet-group">
+                            <label class="form-label" for="match-kw-sheet-select">분석 대상 시트 선택</label>
+                            <select id="match-kw-sheet-select" class="form-select"></select>
+                        </div>
+
+                        <button id="btn-run-match" class="btn btn-primary w-full mt-2">
+                            <i class="fa-solid fa-link"></i> 5단계 계층 매칭 시작
+                        </button>
+                    </div>
+
+                    <!-- Result Right -->
+                    <div class="flex-col gap-4">
+                        <div class="glass-card hidden" id="match-results-card">
+                            <!-- Metrics Cards -->
+                            <div class="metrics-grid">
+                                <div class="metric-card bg-emerald-glass">
+                                    <span class="metric-label">전체 매칭률</span>
+                                    <div class="flex-baseline gap-1">
+                                        <span class="metric-value" id="match-rate-val">0.0%</span>
+                                        <span class="metric-desc" id="match-ratio-desc">0/0건</span>
+                                    </div>
+                                    <div class="metric-icon"><i class="fa-solid fa-chart-pie"></i></div>
+                                </div>
+                                <div class="metric-card bg-indigo-glass">
+                                    <span class="metric-label">매칭 유형 요약</span>
+                                    <div class="metric-sub-list gap-1 mt-1 text-xs" id="match-type-breakdown"></div>
+                                    <div class="metric-icon"><i class="fa-solid fa-list-check"></i></div>
+                                </div>
+                            </div>
+
+                            <div class="divider mt-4"></div>
+
+                            <!-- Preview Title & Downloader -->
+                            <div class="flex-between my-3">
+                                <div class="flex gap-4 items-center">
+                                    <h4 class="font-semibold"><i class="fa-solid fa-list-check"></i> 2차 매칭 결과 미리보기</h4>
+                                    <!-- Filter radio -->
+                                    <div class="filter-radio-group text-xs">
+                                        <label class="radio-label">
+                                            <input type="radio" name="match_preview_filter" value="전체" checked>
+                                            <span>전체</span>
+                                        </label>
+                                        <label class="radio-label">
+                                            <input type="radio" name="match_preview_filter" value="매칭됨만">
+                                            <span>매칭만</span>
+                                        </label>
+                                        <label class="radio-label">
+                                            <input type="radio" name="match_preview_filter" value="미매칭만">
+                                            <span>미매칭만</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <a id="btn-download-match" class="btn btn-indigo text-xs" href="#" target="_blank">
+                                    <i class="fa-solid fa-file-excel"></i> 03_2차매칭결과.xlsx 다운로드
+                                </a>
+                            </div>
+
+                            <div class="preview-table-container" id="match-preview-table"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Main JavaScript Logic -->
+    <script src="/static/main.js"></script>
+</body>
+</html>

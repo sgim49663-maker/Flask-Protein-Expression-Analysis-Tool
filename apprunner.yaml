@@ -1,0 +1,12 @@
+version: 1.0
+runtime: python311
+build:
+  commands:
+    build:
+      - pip3 install --upgrade pip setuptools wheel
+      - pip3 install -r requirements.txt --only-binary :all: --no-cache-dir
+run:
+  command: gunicorn -b 0.0.0.0:$PORT app:app
+  network:
+    port: 8080
+    env: PORT
